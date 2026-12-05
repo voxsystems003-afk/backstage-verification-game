@@ -20,28 +20,130 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('shaft'),ctx=canvas.getContext('2d');
 const W=460,H=620,CX=230,TOP=70;
+const LOG_LIMIT=160,STEP_MS=1000/60,MAX_RUN_MS=45000;
+const backdrop=document.createElement('canvas');backdrop.width=W;backdrop.height=H;
+const backdropCtx=backdrop.getContext('2d');
+const backdropGradient=backdropCtx.createLinearGradient(0,0,W,0);
+backdropGradient.addColorStop(0,'#0b1728');backdropGradient.addColorStop(.5,'#172a43');backdropGradient.addColorStop(1,'#0b1728');
+backdropCtx.fillStyle=backdropGradient;backdropCtx.fillRect(38,18,384,584);
+backdropCtx.strokeStyle='#516780';backdropCtx.strokeRect(38,18,384,584);
+backdropCtx.fillStyle='#8093aa';backdropCtx.font='10px monospace';backdropCtx.fillText('TOKEN ENTRY',178,16);
 const layers=[{name:'Violet',fn:'A',color:'#a855f7'},{name:'Sky',fn:'B',color:'#0ea5e9'},{name:'Emerald',fn:'C',color:'#10b981'},{name:'Teal',fn:'D',color:'#14b8a6'},{name:'Rose',fn:'E',color:'#f43f5e'},{name:'Indigo',fn:'F',color:'#6366f1'},{name:'Blue',fn:'G',color:'#3b82f6'},{name:'Amber',fn:'H',color:'#f59e0b'}];
 const lanes=['LEFT','CENTER','RIGHT'],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const state={rot:0,z:0,selected:0,offsets:Array(8).fill(0),tri:{1:null,2:null,3:null},activeTri:null,tokens:[],running:false,lastExit:null,round:1,targetIndex:1,hits:0,score:0,roundDone:false,checkIdx:0};
+let animationFrameId=null,lastFrameTime=0,accumulator=0,runElapsed=0;
 const hostChecks=[{line:'BLUBOT: Did shifting a support move its rod center?',sub:'Compare geometry before and after Push/Pull or Rotate.',claim:'Claim: Support shifts change rod geometry only; A→H labels and external model remain unchanged.'},{line:'BLUBOT: Did tokens exit where you expected?',sub:'Verify actual LEFT / CENTER / RIGHT counts.',claim:'Claim: Token exits come from local collisions and release variation, not live model routing.'},{line:'BLUBOT: Are TRI slots only reference markers?',sub:'TRI assigns support indices in local state.',claim:'Claim: TRI 1–3 pin support indices; no hidden physics or weight changes occur.'}];
-function log(msg,cls=''){const d=document.createElement('div');if(cls)d.className=cls;d.textContent=msg;$('log').appendChild(d);$('log').scrollTop=$('log').scrollHeight}
+function log(msg,cls=''){
+  const d=document.createElement('div');if(cls)d.className=cls;d.textContent=msg;
+  const logEl=$('log');logEl.appendChild(d);
+  while(logEl.childElementCount>LOG_LIMIT)logEl.removeChild(logEl.firstElementChild);
+  logEl.scrollTop=logEl.scrollHeight
+}
 function supportY(i){return TOP+48+i*54+state.z*.35}function supportAngle(i){return(i%2?-1:1)*(.20+state.rot*Math.PI/360)+state.offsets[i]*.006}function supportCenter(i){return CX+state.offsets[i]*1.25+Math.sin(state.rot*Math.PI/180+i*.7)*10}
 function supportSegments(i){const x=supportCenter(i),y=supportY(i),a=supportAngle(i),len=190;return[[{x:x-Math.cos(a)*len/2,y:y-Math.sin(a)*len/2},{x:x+Math.cos(a)*len/2,y:y+Math.sin(a)*len/2}],[{x:x-Math.cos(a+Math.PI/2)*len*.38,y:y-Math.sin(a+Math.PI/2)*len*.38},{x:x+Math.cos(a+Math.PI/2)*len*.38,y:y+Math.sin(a+Math.PI/2)*len*.38}]]}
+let supportGeometry=[];
+function refreshSupportGeometry(){supportGeometry=layers.map((_,i)=>supportSegments(i))}
 function balance(){return state.offsets.reduce((a,b)=>a+b,0)/8}
 function updateReadouts(){const b=balance();$('hits').textContent=state.hits+' / 8';$('roundLabel').textContent='ROUND '+state.round;$('targetLane').textContent=lanes[state.targetIndex];$('score').textContent=state.score;$('balanceText').textContent=Math.abs(b)<2?'CENTERED':b>0?'RIGHT-HEAVY':'LEFT-HEAVY';$('balanceMark').style.left=clamp(50+b*.7,8,92)+'%';const mis=state.offsets.filter(v=>Math.abs(v)>1).length;$('geometry').textContent=mis===0&&Math.abs(state.rot)<2&&Math.abs(state.z)<2?'ALIGNED':mis+' / 8 SHIFTED';$('tokenCount').textContent=state.tokens.filter(t=>!t.done).length+' / 8';$('exit').textContent=state.lastExit??'—';$('selected').textContent=layers[state.selected].fn+' · '+layers[state.selected].name;$('triCount').textContent=Object.values(state.tri).filter(v=>v!==null).length+'/3'}
-function draw(){ctx.clearRect(0,0,W,H);const g=ctx.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0b1728');g.addColorStop(.5,'#172a43');g.addColorStop(1,'#0b1728');ctx.fillStyle=g;ctx.fillRect(38,18,384,584);ctx.strokeStyle='#516780';ctx.strokeRect(38,18,384,584);ctx.fillStyle='#8093aa';ctx.font='10px monospace';ctx.fillText('TOKEN ENTRY',178,16);layers.forEach((L,i)=>{const segs=supportSegments(i);ctx.save();segs.forEach(s=>{ctx.lineCap='round';ctx.strokeStyle='#020617';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(s[0].x,s[0].y+2);ctx.lineTo(s[1].x,s[1].y+2);ctx.stroke();ctx.strokeStyle=L.color;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(s[0].x,s[0].y);ctx.lineTo(s[1].x,s[1].y);ctx.stroke()});if(state.selected===i){ctx.strokeStyle='#e0f2fe';ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(supportCenter(i),supportY(i),18,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.fillStyle=L.color;ctx.fillText(L.fn,70,supportY(i)+4)});ctx.strokeStyle='#58708e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(95,584);ctx.lineTo(365,584);ctx.moveTo(185,584);ctx.lineTo(185,602);ctx.moveTo(275,584);ctx.lineTo(275,602);ctx.stroke();ctx.fillStyle='#8296b0';ctx.font='9px monospace';ctx.fillText('LEFT',118,614);ctx.fillText('CENTER',205,614);ctx.fillText('RIGHT',300,614);state.tokens.forEach(t=>{if(t.done)return;const g=ctx.createRadialGradient(t.x-2,t.y-3,1,t.x,t.y,t.r+2);g.addColorStop(0,'#fff');g.addColorStop(.25,t.color);g.addColorStop(1,'#142033');ctx.fillStyle=g;ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,Math.PI*2);ctx.fill()})}
+function draw(){ctx.clearRect(0,0,W,H);ctx.drawImage(backdrop,0,0);layers.forEach((L,i)=>{const segs=supportGeometry[i];ctx.save();segs.forEach(s=>{ctx.lineCap='round';ctx.strokeStyle='#020617';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(s[0].x,s[0].y+2);ctx.lineTo(s[1].x,s[1].y+2);ctx.stroke();ctx.strokeStyle=L.color;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(s[0].x,s[0].y);ctx.lineTo(s[1].x,s[1].y);ctx.stroke()});if(state.selected===i){ctx.strokeStyle='#e0f2fe';ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(supportCenter(i),supportY(i),18,0,Math.PI*2);ctx.stroke()}ctx.restore();ctx.fillStyle=L.color;ctx.fillText(L.fn,70,supportY(i)+4)});ctx.strokeStyle='#58708e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(95,584);ctx.lineTo(365,584);ctx.moveTo(185,584);ctx.lineTo(185,602);ctx.moveTo(275,584);ctx.lineTo(275,602);ctx.stroke();ctx.fillStyle='#8296b0';ctx.font='9px monospace';ctx.fillText('LEFT',118,614);ctx.fillText('CENTER',205,614);ctx.fillText('RIGHT',300,614);state.tokens.forEach(t=>{if(t.done)return;const g=ctx.createRadialGradient(t.x-2,t.y-3,1,t.x,t.y,t.r+2);g.addColorStop(0,'#fff');g.addColorStop(.25,t.color);g.addColorStop(1,'#142033');ctx.fillStyle=g;ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,Math.PI*2);ctx.fill()})}
 function pointSegment(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,u=clamp(((px-a.x)*dx+(py-a.y)*dy)/(l2||1),0,1),x=a.x+u*dx,y=a.y+u*dy;return{x,y,d:Math.hypot(px-x,py-y)}}
-function tick(){if(!state.running)return;for(const t of state.tokens){if(t.done)continue;t.vy+=.20;t.x+=t.vx;t.y+=t.vy;t.vx*=.999;for(let i=0;i<8;i++)for(const seg of supportSegments(i)){const q=pointSegment(t.x,t.y,seg[0],seg[1]);if(q.d<t.r+3&&t.vy>=0){const dx=t.x-q.x,dy=t.y-q.y,d=Math.max(.01,Math.hypot(dx,dy)),nx=dx/d,ny=dy/d;t.x=q.x+nx*(t.r+3);t.y=q.y+ny*(t.r+3);const dot=t.vx*nx+t.vy*ny;t.vx=t.vx-1.48*dot*nx;t.vy=t.vy-1.48*dot*ny;if(Math.abs(t.vy)<1.1)t.vy=-1.2}}if(t.x<72||t.x>388){t.vx*=-.65;t.x=clamp(t.x,72,388)}if(t.y>580){t.done=true;const lane=t.x<185?'LEFT':t.x<275?'CENTER':'RIGHT';state.lastExit=lane;if(lane===lanes[state.targetIndex])state.hits++;log('Token '+t.id+' exited '+lane.toLowerCase()+'.','good')}}const active=state.tokens.some(t=>!t.done);if(!active){state.running=false;$('status').textContent='VERIFY CASCADE';if(!state.roundDone){state.roundDone=true;const passed=state.hits>=4;if(passed)state.score++;$('gameResult').textContent='Observed: '+state.hits+'/8 in '+lanes[state.targetIndex]+(passed?' (threshold met).':' (below threshold).');$('score').textContent=state.score;log('Round '+state.round+' complete: '+state.hits+'/8 in '+lanes[state.targetIndex]+'.','verify')}}draw();updateReadouts();if(state.running)requestAnimationFrame(tick)}
-function release(){if(state.running)return;state.tokens=[];state.lastExit=null;state.hits=0;state.roundDone=false;$('hits').textContent='0 / 8';$('gameResult').textContent='Tokens released — observe exits.';for(let i=0;i<8;i++)state.tokens.push({id:i+1,x:CX+(i-3.5)*8+(Math.random()-.5)*5,y:48-(i%3)*5,vx:(i-3.5)*.12+(Math.random()-.5)*.18,vy:0,r:7,color:['#dbeafe','#bae6fd','#fef3c7','#fbcfe8'][i%4],done:false});state.running=true;$('status').textContent='TOKENS CASCADING';log('Eight tokens released.','event');updateReadouts();tick}
-function selectSupport(i){state.selected=i;if(state.activeTri!==null){state.tri[state.activeTri]=i;log('TRI '+state.activeTri+' pinned to '+layers[i].fn,'event');const next=state.activeTri+1;state.activeTri=next<=3?next:null;document.querySelectorAll('[data-tri]').forEach(b=>b.classList.toggle('active',Number(b.dataset.tri)===state.activeTri))}updateReadouts();draw}
+function simulateStep(){
+  const segments=supportGeometry;
+  for(const t of state.tokens){
+    if(t.done)continue;
+    t.vy+=.20;t.x+=t.vx;t.y+=t.vy;t.vx*=.999;
+    for(let i=0;i<segments.length;i++){
+      for(const seg of segments[i]){
+        const a=seg[0],b=seg[1],sx=b.x-a.x,sy=b.y-a.y;
+        const length2=sx*sx+sy*sy;
+        const u=clamp(((t.x-a.x)*sx+(t.y-a.y)*sy)/(length2||1),0,1);
+        const qx=a.x+u*sx,qy=a.y+u*sy,dx=t.x-qx,dy=t.y-qy;
+        const distance2=dx*dx+dy*dy,minDistance=t.r+3;
+        if(distance2<minDistance*minDistance&&t.vy>=0){
+          const distance=Math.sqrt(Math.max(distance2,.0001)),nx=dx/distance,ny=dy/distance;
+          t.x=qx+nx*minDistance;t.y=qy+ny*minDistance;
+          const dot=t.vx*nx+t.vy*ny;
+          t.vx=t.vx-1.48*dot*nx;t.vy=t.vy-1.48*dot*ny;
+          if(Math.abs(t.vy)<1.1)t.vy=-1.2
+        }
+      }
+    }
+    if(t.x<72||t.x>388){t.vx*=-.65;t.x=clamp(t.x,72,388)}
+    if(t.y>580){
+      t.done=true;
+      const lane=t.x<185?'LEFT':t.x<275?'CENTER':'RIGHT';
+      state.lastExit=lane;
+      if(lane===lanes[state.targetIndex])state.hits++;
+      log('Token '+t.id+' exited '+lane.toLowerCase()+'.','good');
+      updateReadouts()
+    }
+  }
+  if(!state.tokens.some(t=>!t.done)){
+    state.running=false;$('status').textContent='VERIFY CASCADE';
+    if(!state.roundDone){
+      state.roundDone=true;const passed=state.hits>=4;
+      if(passed)state.score++;
+      $('gameResult').textContent='Observed: '+state.hits+'/8 in '+lanes[state.targetIndex]+(passed?' (threshold met).':' (below threshold).');
+      $('score').textContent=state.score;
+      log('Round '+state.round+' complete: '+state.hits+'/8 in '+lanes[state.targetIndex]+'.','verify')
+    }
+    updateReadouts()
+  }
+}
+function animate(now){
+  if(!state.running){animationFrameId=null;return}
+  if(lastFrameTime===0)lastFrameTime=now;
+  const elapsed=Math.min(now-lastFrameTime,100);
+  lastFrameTime=now;accumulator+=elapsed;runElapsed+=elapsed;
+  while(accumulator>=STEP_MS&&state.running){simulateStep();accumulator-=STEP_MS}
+  if(state.running&&runElapsed>=MAX_RUN_MS){
+    state.running=false;log('Safety stop: cascade reached the 45-second run limit.','verify');updateReadouts()
+  }
+  draw();
+  if(state.running)animationFrameId=requestAnimationFrame(animate);
+  else{animationFrameId=null;lastFrameTime=0;accumulator=0;runElapsed=0}
+}
+function startAnimation(){
+  if(animationFrameId!==null)return;
+  state.running=true;lastFrameTime=0;accumulator=0;runElapsed=0;
+  animationFrameId=requestAnimationFrame(animate)
+}
+function stopAnimation(){
+  state.running=false;
+  if(animationFrameId!==null){cancelAnimationFrame(animationFrameId);animationFrameId=null}
+  lastFrameTime=0;accumulator=0;runElapsed=0
+}
+function release(){
+  if(state.running)return;
+  stopAnimation();state.tokens=[];state.lastExit=null;state.hits=0;state.roundDone=false;
+  $('hits').textContent='0 / 8';$('gameResult').textContent='Tokens released — observe exits.';
+  for(let i=0;i<8;i++)state.tokens.push({id:i+1,x:CX+(i-3.5)*8+(Math.random()-.5)*5,y:48-(i%3)*5,vx:(i-3.5)*.12+(Math.random()-.5)*.18,vy:0,r:7,color:['#dbeafe','#bae6fd','#fef3c7','#fbcfe8'][i%4],done:false});
+  $('status').textContent='TOKENS CASCADING';log('Eight tokens released.','event');
+  updateReadouts();draw();startAnimation()
+}
+function selectSupport(i){state.selected=i;if(state.activeTri!==null){state.tri[state.activeTri]=i;log('TRI '+state.activeTri+' pinned to '+layers[i].fn,'event');const next=state.activeTri+1;state.activeTri=next<=3?next:null;document.querySelectorAll('[data-tri]').forEach(b=>b.classList.toggle('active',Number(b.dataset.tri)===state.activeTri))}updateReadouts();draw()}
 canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect(),y=(e.clientY-r.top)*H/r.height;let best=-1,dist=1e9;for(let i=0;i<8;i++){const d=Math.abs(y-supportY(i));if(d<dist){dist=d;best=i}}if(dist<25)selectSupport(best)});
-function moveSelected(delta){state.offsets[state.selected]=clamp(state.offsets[state.selected]+delta,-55,55);log(layers[state.selected].name+' support offset '+state.offsets[state.selected],'event');draw();updateReadouts}
+function moveSelected(delta){
+  state.offsets[state.selected]=clamp(state.offsets[state.selected]+delta,-55,55);
+  refreshSupportGeometry();
+  log(layers[state.selected].name+' support offset '+state.offsets[state.selected],'event');
+  draw();updateReadouts()
+}
 function cycleCheck(){state.checkIdx=(state.checkIdx+1)%hostChecks.length;const c=hostChecks[state.checkIdx];$('hostLine').textContent=c.line;$('hostSub').textContent=c.sub;$('verifyPrompt').textContent=c.claim;log('Host check updated — verify before concluding.','verify')}
 $('hostCue').onclick=cycleCheck;$('verifyConfirm').onclick=()=>{const mis=state.offsets.filter(v=>Math.abs(v)>1).length;log('VERIFIED: '+mis+'/8 shifted, rot='+state.rot+'°, z='+state.z+'°, lastExit='+(state.lastExit??'none'),'good')};$('verifyDispute').onclick=()=>{log('FLAGGED UNVERIFIED: inspect geometry or bin counts.','verify')};
-$('rot').addEventListener('input',e=>{state.rot=Number(e.target.value);$('rotVal').textContent=state.rot+'°';draw();updateReadouts});$('z').addEventListener('input',e=>{state.z=Number(e.target.value);$('zVal').textContent=state.z;draw();updateReadouts});$('push').onclick=()=>moveSelected(12);$('pull').onclick=()=>moveSelected(-12);$('release').onclick=release;$('step').onclick=()=>{if(!state.tokens.length){log('Release tokens first.');return}if(!state.running){state.running=true;tick()}};
+$('rot').addEventListener('input',e=>{state.rot=Number(e.target.value);$('rotVal').textContent=state.rot+'°';refreshSupportGeometry();draw();updateReadouts()});$('z').addEventListener('input',e=>{state.z=Number(e.target.value);$('zVal').textContent=state.z;refreshSupportGeometry();draw();updateReadouts()});$('push').onclick=()=>moveSelected(12);$('pull').onclick=()=>moveSelected(-12);$('release').onclick=release;$('step').onclick=()=>{if(!state.tokens.length){log('Release tokens first.');return}if(!state.running)startAnimation()};
 document.querySelectorAll('[data-tri]').forEach(b=>b.onclick=()=>{state.activeTri=Number(b.dataset.tri);document.querySelectorAll('[data-tri]').forEach(x=>x.classList.toggle('active',x===b));log('TRI '+state.activeTri+' armed.','event')});$('clearTri').onclick=()=>{state.tri={1:null,2:null,3:null};state.activeTri=null;document.querySelectorAll('[data-tri]').forEach(b=>b.classList.remove('active'));updateReadouts();log('Reference markers cleared.')};
-function reset(){state.rot=0;state.z=0;state.offsets.fill(0);state.selected=0;state.tokens=[];state.running=false;state.lastExit=null;state.roundDone=false;state.hits=0;state.tri={1:null,2:null,3:null};state.activeTri=null;$('rot').value=0;$('z').value=0;$('rotVal').textContent='0°';$('zVal').textContent='0';document.querySelectorAll('[data-tri]').forEach(b=>b.classList.remove('active'));$('status').textContent='BACKSTAGE · VERIFY MODE';$('gameResult').textContent='Reset complete — verify ALIGNED geometry.';draw();updateReadouts();log('Backstage reset: supports aligned.')}$('reset').onclick=reset;
+function reset(){
+  stopAnimation();
+  state.rot=0;state.z=0;state.offsets.fill(0);state.selected=0;state.tokens=[];state.lastExit=null;state.roundDone=false;state.hits=0;state.tri={1:null,2:null,3:null};state.activeTri=null;
+  refreshSupportGeometry();
+  $('rot').value=0;$('z').value=0;$('rotVal').textContent='0°';$('zVal').textContent='0';
+  document.querySelectorAll('[data-tri]').forEach(b=>b.classList.remove('active'));
+  $('status').textContent='BACKSTAGE · VERIFY MODE';$('gameResult').textContent='Reset complete — verify ALIGNED geometry.';
+  draw();updateReadouts();log('Backstage reset: supports aligned.')
+}
+$('reset').onclick=reset;
 $('nextChallenge').onclick=()=>{if(state.running)return;state.round++;state.targetIndex=(state.targetIndex+1)%3;state.hits=0;state.roundDone=false;$('gameResult').textContent='New target: '+lanes[state.targetIndex]+'. Adjust supports and release.';updateReadouts();log('Round '+state.round+': target '+lanes[state.targetIndex]+'.','event')};$('resetScore').onclick=()=>{state.score=0;state.round=1;state.targetIndex=1;state.hits=0;state.roundDone=false;$('gameResult').textContent='Tally reset. Target: CENTER.';updateReadouts();log('Tally reset.')};
 $('send').onclick=()=>{const p=$('prompt').value.trim();if(!p)return;log('USER: '+p,'event');const low=p.toLowerCase(),m=low.match(/(push|pull)\s+(violet|sky|emerald|teal|rose|indigo|blue|amber|[1-8])/);if(m){const names=['violet','sky','emerald','teal','rose','indigo','blue','amber'],n=/^\d$/.test(m[2])?Number(m[2])-1:names.indexOf(m[2]);if(n>=0&&n<8){state.selected=n;moveSelected(m[1]==='push'?12:-12)}}else if(low.includes('release'))release();else if(low.includes('verify'))$('verifyConfirm').click();else log('Adjust geometry, release tokens, or verify state.');$('prompt').value=''};$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
-$('formula').textContent=layers.map(l=>l.fn).join(' → ')+'\n'+layers.map(l=>l.fn+'=static').join('   ');window.WM_TEST={state,layers,supportSegments,balance,release,reset,moveSelected,pointSegment};reset();updateReadouts();log('Backstage game ready.','good');
+$('formula').textContent=layers.map(l=>l.fn).join(' → ')+'\n'+layers.map(l=>l.fn+'=static').join('   ');window.WM_TEST={state,layers,supportSegments,balance,release,reset,moveSelected,pointSegment,startAnimation,stopAnimation,simulateStep};reset();updateReadouts();log('Backstage game ready.','good');
 </script></body></html>
