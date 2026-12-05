@@ -31,6 +31,7 @@ resolve_path() {
 
 constraints_file="$(resolve_path "$constraints_arg")"
 tasks_file="$(resolve_path "$tasks_arg")"
+agents_file="$REPO_ROOT/AGENTS.md"
 
 for input_file in "$constraints_file" "$tasks_file"; do
   if [[ ! -f "$input_file" || ! -r "$input_file" ]]; then
@@ -48,6 +49,14 @@ printf '%s\n' \
   'SYSTEM INSTRUCTION: You are a local SLM. You cannot run tools. Adopt these constraints:' \
   ''
 cat -- "$constraints_file"
+
+printf '\n\n=== PROJECT OPERATING NOTES (AGENTS.md) ===\n'
+if [[ -f "$agents_file" && -r "$agents_file" ]]; then
+  cat -- "$agents_file"
+else
+  printf '%s\n' 'No root AGENTS.md found; no additional project operating note supplied.'
+fi
+
 printf '\n\n=== VERIFIED REPOSITORY SNAPSHOT ===\n'
 printf 'Repository: %s\n' "$REPO_ROOT"
 printf 'Branch: %s\n' "$branch"
@@ -62,14 +71,14 @@ git -C "$REPO_ROOT" diff --cached --no-ext-diff --no-color --no-textconv --
 printf '\n=== UNSTAGED TRACKED DIFF ===\n'
 git -C "$REPO_ROOT" diff --no-ext-diff --no-color --no-textconv --
 
-printf '\nNOTE: Git status lists untracked paths, but their contents are not included above. The two explicitly supplied instruction files are included below.\n'
+printf '\nNOTE: Git status lists untracked paths, but their contents are not included above. The explicitly selected instruction files and root AGENTS.md are included above.'
 
-printf '\n=== TASKS ===\n'
+printf '\n\n=== TASKS ===\n'
 cat -- "$tasks_file"
 
 printf '\n\n=== IMPLEMENTATION INSTRUCTION ===\n'
 printf '%s\n' \
-  'Implement the remaining tasks based only on the constraints, task list, and verified repository snapshot above.' \
+  'Implement the remaining tasks based only on the constraints, project operating notes, task list, and verified repository snapshot above.' \
   'Do not invent files, repository state, test results, or completed changes.' \
   'This prompt does not provide tool execution; do not claim to have run commands or tests.' \
   'If required evidence is missing, identify exactly what is missing instead of guessing.' \
