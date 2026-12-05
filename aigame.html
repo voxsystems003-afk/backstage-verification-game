@@ -106,7 +106,7 @@ function animate(now){
 function startAnimation(){
   if(animationFrameId!==null)return;
   state.running=true;lastFrameTime=0;accumulator=0;runElapsed=0;
-  animationFrameId=requestAnimationFrame(animate)
+  $('status').textContent='TOKENS CASCADING';animationFrameId=requestAnimationFrame(animate)
 }
 function stopAnimation(){
   state.running=false;
