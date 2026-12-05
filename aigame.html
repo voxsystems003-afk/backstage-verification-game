@@ -97,7 +97,7 @@ function animate(now){
   lastFrameTime=now;accumulator+=elapsed;runElapsed+=elapsed;
   while(accumulator>=STEP_MS&&state.running){simulateStep();accumulator-=STEP_MS}
   if(state.running&&runElapsed>=MAX_RUN_MS){
-    state.running=false;log('Safety stop: cascade reached the 45-second run limit.','verify');updateReadouts()
+    state.running=false;$('status').textContent='CASCADE TIME LIMIT';log('Safety stop: cascade reached the 45-second run limit.','verify');updateReadouts()
   }
   draw();
   if(state.running)animationFrameId=requestAnimationFrame(animate);
