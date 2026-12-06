@@ -40,6 +40,14 @@ The checked-in tests cover the game script and control interactions, animation s
 
 Do not add credentials, private data, unreleased assets, or secrets to commits, issues, pull requests, or test fixtures.
 
+## Build on the project
+
+The project aims to make public interfaces, schemas, examples, and extension points straightforward to reuse while keeping ownership, contribution rights, product identity, and any private implementation distinct. See [the three-project comparison and recommended model](docs/BUILD-ON-WITHOUT-TRANSFER.md), [IP and Licensing](IP_AND_LICENSING.md), and the [commercialization boundary](docs/COMMERCIALIZATION_BOUNDARY.md).
+
+## Contributing and release review
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change. Every pull request uses the [rights and provenance checklist](.github/PULL_REQUEST_TEMPLATE.md). Before publishing, complete the [IP and release checklist](docs/IP_RELEASE_CHECKLIST.md).
+
 ## Repository protection
 
 [docs/repository-protection.md](docs/repository-protection.md) explains the review gate. The importable GitHub ruleset definition is [.github/rulesets/protect-main.json](.github/rulesets/protect-main.json). The file is not an active setting until imported and verified in GitHub repository settings.
