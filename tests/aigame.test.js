@@ -214,3 +214,87 @@ test('exact-overlap collision handling is finite and repeatable', () => {
   }
   assert.deepEqual(runOnce(), runOnce());
 });
+
+
+function makeTapCounterHarness() {
+  class Element {
+    constructor(id) {
+      this.id = id;
+      this.textContent = '';
+      this.disabled = false;
+      this.listeners = new Map();
+    }
+    addEventListener(type, callback) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(callback);
+    }
+    click() {
+      if (this.disabled) return;
+      for (const callback of this.listeners.get('click') || []) {
+        callback({ type: 'click', target: this });
+      }
+    }
+  }
+
+  const elements = new Map(
+    ['tap-count', 'last-tap', 'tap-button', 'reset-button']
+      .map(id => [id, new Element(id)])
+  );
+  const document = {
+    getElementById(id) {
+      assert.ok(elements.has(id), 'unexpected tap-counter element: ' + id);
+      return elements.get(id);
+    }
+  };
+  const html = fs.readFileSync(
+    path.join(__dirname, '..', 'examples', 'tap-counter', 'index.html'),
+    'utf8'
+  );
+  const match = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(match, 'tap-counter example must contain its browser script');
+  const script = match[1];
+  assert.doesNotThrow(() => new vm.Script(script, { filename: 'tap-counter/index.html' }));
+  assert.doesNotMatch(script, /\bfetch\s*\(|new\s+XMLHttpRequest|new\s+WebSocket|new\s+EventSource/);
+  vm.runInNewContext(script, { document, Date }, { filename: 'tap-counter/index.html' });
+  return { elements };
+}
+
+test('tap counter increments on click and records a timestamp', () => {
+  const runtime = makeTapCounterHarness();
+  runtime.elements.get('tap-button').click();
+  assert.equal(runtime.elements.get('tap-count').textContent, '1');
+  assert.match(runtime.elements.get('last-tap').textContent, /^Last tap: /);
+  const timestamp = runtime.elements.get('last-tap').textContent.slice('Last tap: '.length);
+  assert.ok(Number.isFinite(Date.parse(timestamp)));
+});
+
+test('tap counter reset clears count and timestamp display', () => {
+  const runtime = makeTapCounterHarness();
+  runtime.elements.get('tap-button').click();
+  runtime.elements.get('tap-button').click();
+  assert.equal(runtime.elements.get('tap-count').textContent, '2');
+  runtime.elements.get('reset-button').click();
+  assert.equal(runtime.elements.get('tap-count').textContent, '0');
+  assert.equal(runtime.elements.get('last-tap').textContent, 'No taps recorded yet.');
+});
+
+test('tap counter state fixture matches the documented initial state', () => {
+  const fixture = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'examples', 'tap-counter', 'state.example.json'),
+    'utf8'
+  ));
+  assert.equal(fixture.component_id, 'ui_tap_counter_01');
+  assert.equal(fixture.component_type, 'interactive_counter');
+  assert.deepEqual(fixture.state, {
+    current_count: 0,
+    max_allowed_taps: null,
+    is_active: true,
+    last_tap_timestamp: null
+  });
+  const schema = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'examples', 'tap-counter', 'state.schema.json'),
+    'utf8'
+  ));
+  assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.deepEqual(schema.required, ['component_id', 'component_type', 'state', 'events']);
+});

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/backstage-verification-game/tap-counter/state.schema.json",
+  "title": "Tap Counter Component State",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "component_id",
+    "component_type",
+    "state",
+    "events"
+  ],
+  "properties": {
+    "component_id": {
+      "const": "ui_tap_counter_01"
+    },
+    "component_type": {
+      "const": "interactive_counter"
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current_count",
+        "max_allowed_taps",
+        "is_active",
+        "last_tap_timestamp"
+      ],
+      "properties": {
+        "current_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_allowed_taps": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "last_tap_timestamp": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "trigger",
+          "actions"
+        ],
+        "properties": {
+          "trigger": {
+            "enum": [
+              "on_tap",
+              "on_reset"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "increment_current_count",
+                "record_last_tap_timestamp",
+                "update_ui_display",
+                "set_current_count_to_zero",
+                "clear_last_tap_timestamp"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

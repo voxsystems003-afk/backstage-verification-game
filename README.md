@@ -12,6 +12,10 @@ The layer labels are static display references. The game does not inspect, modif
 
 There is no build step or application dependency to install. Open [aigame.html](aigame.html) in a modern browser.
 
+## Reusable example: tap counter
+
+[examples/tap-counter](examples/tap-counter/) contains a framework-neutral tap counter, a JSON state example, and a JSON Schema. The example listens for the native button `click` event, increments state, records a timestamp, updates the display, and supports reset. It does not transmit or persist tap data.
+
 ## Run the reliability checks
 
 Use Node.js 22 or later:
@@ -22,7 +26,7 @@ node --test tests/aigame.test.js
 
 The same test command runs in GitHub Actions for pushes to the reliability branch and for pull requests targeting `main`.
 
-The checked-in tests cover script parsing, absence of network-call primitives in the game script, initial state, support movement, TRI selection, token release, single-instance animation scheduling, reset cancellation, the 45-second wall-clock stop, and repeatable exact-overlap collision handling.
+The checked-in tests cover the game script and control interactions, animation scheduling and reset cancellation, the wall-clock safety stop, deterministic collision handling, and the tap-counter increment/reset behavior and JSON state fixture.
 
 **Test boundary:** these are automated tests using a mocked browser environment. They do not replace manual real-browser interaction, visual regression, assistive-technology testing, or performance testing on mobile and background tabs.
 
@@ -35,6 +39,10 @@ The checked-in tests cover script parsing, absence of network-call primitives in
 5. Do not describe a behavior as verified unless the relevant test or observation is included.
 
 Do not add credentials, private data, unreleased assets, or secrets to commits, issues, pull requests, or test fixtures.
+
+## Repository protection
+
+[docs/repository-protection.md](docs/repository-protection.md) explains the review gate. The importable GitHub ruleset definition is [.github/rulesets/protect-main.json](.github/rulesets/protect-main.json). The file is not an active setting until imported and verified in GitHub repository settings.
 
 ## License
 
