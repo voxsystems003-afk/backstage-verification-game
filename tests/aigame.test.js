@@ -6,7 +6,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { validateJsonSchemaSubset } = require('./helpers/json-schema-subset');
-const { validateJsonSchemaSubset } = require('./helpers/json-schema-subset');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'aigame.html'), 'utf8');
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
