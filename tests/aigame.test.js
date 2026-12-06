@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { validateJsonSchemaSubset } = require('./helpers/json-schema-subset');
+const { validateJsonSchemaSubset } = require('./helpers/json-schema-subset');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'aigame.html'), 'utf8');
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -360,6 +361,31 @@ test('repository-root HUMOR_BARRIER declaration follows the shared contract', ()
     'explicit_user_correction'
   ]);
   assert.deepEqual(barrier.annotations, []);
+});
+
+
+test('HUMOR_BARRIER declaration validates against every schema keyword used by the contract', () => {
+  const context = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'project-context.json'), 'utf8'
+  ));
+  const schema = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'humor-barrier', 'humor-barrier.schema.json'), 'utf8'
+  ));
+  assert.deepEqual(validateJsonSchemaSubset(context.humor_barrier, schema), []);
+
+  const invalid = structuredClone(context.humor_barrier);
+  invalid.annotations.push({
+    source_ref: 'test fixture',
+    status: 'present',
+    cue_type: 'pun',
+    quote: 'test cue',
+    function: 'test function',
+    literal_boundary: 'test boundary'
+  });
+  assert.ok(
+    validateJsonSchemaSubset(invalid, schema).some(error => error.includes('cue_type')),
+    'schema validation must reject cue types not declared by the contract'
+  );
 });
 
 
