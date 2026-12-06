@@ -298,3 +298,29 @@ test('tap counter state fixture matches the documented initial state', () => {
   assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
   assert.deepEqual(schema.required, ['component_id', 'component_type', 'state', 'events']);
 });
+
+
+test('main protection ruleset file is valid and pins the reliability gate', () => {
+  const ruleset = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', '.github', 'rulesets', 'protect-main.json'),
+    'utf8'
+  ));
+  assert.equal(ruleset.target, 'branch');
+  assert.equal(ruleset.enforcement, 'active');
+  assert.deepEqual(ruleset.conditions.ref_name.include, ['refs/heads/main']);
+  assert.deepEqual(ruleset.bypass_actors, []);
+
+  const pullRequestRule = ruleset.rules.find(rule => rule.type === 'pull_request');
+  assert.ok(pullRequestRule);
+  assert.equal(pullRequestRule.parameters.required_approving_review_count, 1);
+  assert.equal(pullRequestRule.parameters.require_last_push_approval, true);
+  assert.equal(pullRequestRule.parameters.required_review_thread_resolution, true);
+
+  const checkRule = ruleset.rules.find(rule => rule.type === 'required_status_checks');
+  assert.ok(checkRule);
+  assert.equal(checkRule.parameters.strict_required_status_checks_policy, true);
+  assert.deepEqual(checkRule.parameters.required_status_checks, [{
+    context: 'Browser-script and interaction regression checks',
+    integration_id: 15368
+  }]);
+});
