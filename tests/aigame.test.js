@@ -387,28 +387,3 @@ test('HUMOR_BARRIER declaration validates against every schema keyword used by t
     'schema validation must reject cue types not declared by the contract'
   );
 });
-
-
-test('HUMOR_BARRIER declaration validates against every schema keyword used by the contract', () => {
-  const context = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '..', 'project-context.json'), 'utf8'
-  ));
-  const schema = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '..', 'humor-barrier', 'humor-barrier.schema.json'), 'utf8'
-  ));
-  assert.deepEqual(validateJsonSchemaSubset(context.humor_barrier, schema), []);
-
-  const invalid = structuredClone(context.humor_barrier);
-  invalid.annotations.push({
-    source_ref: 'test fixture',
-    status: 'present',
-    cue_type: 'pun',
-    quote: 'test cue',
-    function: 'test function',
-    literal_boundary: 'test boundary'
-  });
-  assert.ok(
-    validateJsonSchemaSubset(invalid, schema).some(error => error.includes('cue_type')),
-    'schema validation must reject cue types not declared by the contract'
-  );
-});
