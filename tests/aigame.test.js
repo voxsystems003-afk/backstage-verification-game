@@ -1,0 +1,216 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'aigame.html'), 'utf8');
+const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(scriptMatch, 'aigame.html must contain its browser script');
+const source = scriptMatch[1];
+
+test('embedded game script parses and makes no network calls', () => {
+  assert.doesNotThrow(() => new vm.Script(source, { filename: 'aigame.html' }));
+  assert.doesNotMatch(source, /\bfetch\s*\(|new\s+XMLHttpRequest|new\s+WebSocket|new\s+EventSource/);
+});
+
+function makeHarness() {
+  const context2d = {
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    fillRect() {}, strokeRect() {}, clearRect() {}, drawImage() {},
+    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {},
+    stroke() {}, arc() {}, setLineDash() {}, fillText() {}, fill() {}
+  };
+
+  class FakeClassList {
+    constructor() { this.values = new Set(); }
+    add(value) { this.values.add(value); }
+    remove(value) { this.values.delete(value); }
+    contains(value) { return this.values.has(value); }
+    toggle(value, force) {
+      const shouldAdd = force === undefined ? !this.values.has(value) : Boolean(force);
+      if (shouldAdd) this.values.add(value);
+      else this.values.delete(value);
+      return shouldAdd;
+    }
+  }
+
+  class FakeElement {
+    constructor(id) {
+      this.id = id;
+      this.style = {};
+      this.dataset = {};
+      this.classList = new FakeClassList();
+      this.listeners = new Map();
+      this.children = [];
+      this.value = '';
+      this.textContent = '';
+      this.innerHTML = '';
+      this.scrollTop = 0;
+      this.width = 460;
+      this.height = 620;
+    }
+    getContext() { return context2d; }
+    addEventListener(type, callback) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(callback);
+    }
+    dispatch(type, event = {}) {
+      for (const callback of this.listeners.get(type) || []) {
+        callback({ ...event, target: this });
+      }
+    }
+    click() {
+      if (typeof this.onclick === 'function') this.onclick({ target: this });
+      this.dispatch('click');
+    }
+    appendChild(child) { this.children.push(child); return child; }
+    removeChild(child) {
+      const index = this.children.indexOf(child);
+      if (index >= 0) this.children.splice(index, 1);
+      return child;
+    }
+    get childElementCount() { return this.children.length; }
+    get firstElementChild() { return this.children[0] || null; }
+    get scrollHeight() { return this.children.length; }
+    getBoundingClientRect() { return { top: 0, width: 460, height: 620 }; }
+  }
+
+  const ids = [
+    'shaft', 'log', 'hits', 'roundLabel', 'targetLane', 'score',
+    'balanceText', 'balanceMark', 'geometry', 'tokenCount', 'exit',
+    'selected', 'triCount', 'hostLine', 'hostSub', 'verifyPrompt',
+    'rot', 'z', 'rotVal', 'zVal', 'hostCue', 'verifyConfirm',
+    'verifyDispute', 'push', 'pull', 'release', 'step', 'clearTri',
+    'reset', 'status', 'gameResult', 'nextChallenge', 'resetScore',
+    'send', 'prompt', 'formula'
+  ];
+  const elements = new Map(ids.map(id => [id, new FakeElement(id)]));
+  const triButtons = [1, 2, 3].map(value => {
+    const button = new FakeElement('tri-' + value);
+    button.dataset.tri = String(value);
+    return button;
+  });
+  const document = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, new FakeElement(id));
+      return elements.get(id);
+    },
+    createElement(tag) { return new FakeElement(tag); },
+    querySelectorAll(selector) {
+      return selector === '[data-tri]' ? triButtons : [];
+    }
+  };
+
+  let clock = 1000;
+  let nextFrameId = 1;
+  const frames = new Map();
+  const math = Object.create(Math);
+  math.random = () => 0.5;
+  const window = {};
+  const sandbox = {
+    document,
+    window,
+    Math: math,
+    performance: { now: () => clock },
+    requestAnimationFrame(callback) {
+      const id = nextFrameId++;
+      frames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame(id) { frames.delete(id); }
+  };
+
+  vm.runInNewContext(source, sandbox, { filename: 'aigame.html' });
+
+  return {
+    api: window.WM_TEST,
+    elements,
+    triButtons,
+    setNow(value) { clock = value; },
+    pendingFrames() { return frames.size; },
+    advanceFrame(timestamp) {
+      const current = Array.from(frames.entries());
+      for (const [id, callback] of current) {
+        frames.delete(id);
+        callback(timestamp);
+      }
+    }
+  };
+}
+
+test('runtime boots with eight stable layer labels and aligned supports', () => {
+  const runtime = makeHarness();
+  assert.equal(Array.from(runtime.api.layers, layer => layer.fn).join(''), 'ABCDEFGH');
+  assert.equal(runtime.api.state.tokens.length, 0);
+  assert.equal(runtime.elements.get('geometry').textContent, 'ALIGNED');
+});
+
+test('support movement refreshes geometry and the readout', () => {
+  const runtime = makeHarness();
+  const before = runtime.api.supportSegments(0)[0][0].x;
+  runtime.api.moveSelected(12);
+  const after = runtime.api.supportSegments(0)[0][0].x;
+  assert.equal(runtime.api.state.offsets[0], 12);
+  assert.notEqual(after, before);
+  assert.equal(runtime.elements.get('geometry').textContent, '1 / 8 SHIFTED');
+});
+
+test('canvas selection assigns an armed TRI marker to the selected support', () => {
+  const runtime = makeHarness();
+  runtime.triButtons[0].click();
+  runtime.elements.get('shaft').dispatch('click', { clientY: 280 });
+  assert.equal(runtime.api.state.selected, 3);
+  assert.equal(runtime.api.state.tri[1], 3);
+  assert.equal(runtime.elements.get('triCount').textContent, '1/3');
+  runtime.elements.get('clearTri').click();
+  assert.equal(runtime.api.state.tri[1], null);
+  assert.equal(runtime.elements.get('triCount').textContent, '0/3');
+});
+
+test('release creates eight tokens and animation scheduling is single-instance', () => {
+  const runtime = makeHarness();
+  runtime.api.release();
+  assert.equal(runtime.api.state.tokens.length, 8);
+  assert.equal(runtime.pendingFrames(), 1);
+  runtime.api.startAnimation();
+  assert.equal(runtime.pendingFrames(), 1);
+  runtime.elements.get('reset').click();
+  assert.equal(runtime.api.state.running, false);
+  assert.equal(runtime.api.state.tokens.length, 0);
+  assert.equal(runtime.pendingFrames(), 0);
+});
+
+test('wall-clock safety stop halts a delayed animation frame after 45 seconds', () => {
+  const runtime = makeHarness();
+  runtime.setNow(5000);
+  runtime.api.release();
+  runtime.advanceFrame(5000);
+  assert.equal(runtime.pendingFrames(), 1);
+  runtime.advanceFrame(50001);
+  assert.equal(runtime.api.state.running, false);
+  assert.equal(runtime.elements.get('status').textContent, 'CASCADE TIME LIMIT');
+  assert.equal(runtime.pendingFrames(), 0);
+});
+
+test('exact-overlap collision handling is finite and repeatable', () => {
+  const runtime = makeHarness();
+  function runOnce() {
+    runtime.api.reset();
+    const segment = runtime.api.supportSegments(0)[0];
+    const x = (segment[0].x + segment[1].x) / 2;
+    const y = (segment[0].y + segment[1].y) / 2 - 0.2;
+    runtime.api.state.tokens = [{
+      id: 1, x, y, vx: 0, vy: 0, r: 7, color: '#fff', done: false
+    }];
+    runtime.api.simulateStep();
+    const token = runtime.api.state.tokens[0];
+    const result = [token.x, token.y, token.vx, token.vy];
+    assert.ok(result.every(Number.isFinite), 'collision must not produce NaN or Infinity');
+    return result.map(value => Math.round(value * 1e9) / 1e9);
+  }
+  assert.deepEqual(runOnce(), runOnce());
+});
