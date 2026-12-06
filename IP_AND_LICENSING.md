@@ -34,7 +34,7 @@ The current model is inbound = outbound under the repository's MIT license:
 - No copyright assignment or CLA is currently required or implied.
 - A DCO-style sign-off or pull-request declaration can document provenance, but does not give the project exclusive ownership or additional relicensing rights.
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md) and the [pull-request template](../.github/PULL_REQUEST_TEMPLATE.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [pull-request template](.github/PULL_REQUEST_TEMPLATE.md).
 
 ## Do not use a public contribution to claim exclusive rights later
 
