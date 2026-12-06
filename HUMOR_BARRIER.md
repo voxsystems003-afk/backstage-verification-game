@@ -48,7 +48,7 @@ Each participating repository must carry its own root-level `humor_barrier` obje
 
 The `annotations` array in this repository's root declaration is currently empty. This pass does not assert a particular line, label, or event as a confirmed joke. Empty annotations do not disable the barrier and do not establish that no humor exists; they mean no cue was marked without supporting evidence.
 
-A regression test checks that the root declaration and shared schema retain the required contract values. This is structural validation of the declaration, not a full JSON Schema validator and not proof that a model or runtime will obey the contract.
+A regression test validates the root declaration against a bounded validator implementing every JSON Schema keyword used by this contract, and checks that an invalid cue type is rejected. This is not a full Draft 2020-12 validator and not proof that a model or runtime will obey the contract.
 
 ## Operational boundary
 
