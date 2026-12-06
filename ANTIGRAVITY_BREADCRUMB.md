@@ -102,3 +102,36 @@ Please do not treat this note as a verdict on the unseen local code. To make the
 Please separate direct observations, reproducible test results, and inferences. A statement in the terminal screenshot is a lead to verify, not evidence that the remote repository has received the change.
 
 No application code, repository protection setting, or deployment configuration was changed by this breadcrumb.
+
+
+## Update: later local-commit report
+
+A later Antigravity report states that it created local branch `review/metering-and-hardening` and commit:
+
+`9d0d63a4f2226af4cdc65b08b6bb3423be7c00ac`
+
+It identifies parent `d1832fc7628f35b76801f4133b5ea5b3b22acbaf`, says the branch was created from local `feat/pay-per-tap-api`, and reports that an HTTPS push failed because Git credentials were unavailable. It says a Git bundle and two patch files were saved locally and that the bundle passed `git bundle verify`.
+
+### Independent remote check after that report
+
+The GitHub connector was queried again after the report:
+
+- Remote `main` is still `b1bacccbbfda7d956727ea8aca338141cbeca946`.
+- The remote branch list contains neither `review/metering-and-hardening` nor `feat/pay-per-tap-api`.
+- GitHub cannot resolve reported commit `9d0d63a4f2226af4cdc65b08b6bb3423be7c00ac`.
+- GitHub cannot resolve reported parent commit `d1832fc7628f35b76801f4133b5ea5b3b22acbaf`.
+- No PR for `review/metering-and-hardening` exists on the remote.
+- The report's claim that local `main` and `origin/main` remained at `03002d225527e221eaadb9d33893835bba89b8e6` does not match the current remote `main` SHA. That SHA is an ancestor of remote main, not its current head.
+- Existing remote draft PR #2 remains a separate animation-only change; it does not prove the API/metering work was pushed.
+
+### Current evidence status
+
+**Supported:** Antigravity reports that it created a local commit, attempted a push, and saved fallback review artifacts. The reported push failure is consistent with the absence of that branch and commit on GitHub.
+
+**Not yet independently inspectable:** The 16-file commit, 18-file comparison, actual API implementation, manifest, tests, and bundle contents. The fallback files remain on Antigravity's local machine at the reported path and have not been attached to this review conversation or uploaded to GitHub.
+
+### Next handoff
+
+Upload `REVIEW_MANIFEST.md`, `from-origin-main.patch`, and `commit-9d0d63a.patch` here, or attach the Git bundle. The patches are the quickest way to inspect the source changes; the bundle additionally preserves the commit graph and refs. Do not change Git identity or credentials merely to satisfy this review. Once the artifacts are available, compare the branch base to the actual remote `main`, inspect every changed file, and rerun the listed tests from the recovered commit.
+
+The reported local test results remain unverified until the code and test environment can be examined. No remote application changes or repository settings were made by this update.
