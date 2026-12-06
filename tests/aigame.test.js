@@ -324,3 +324,39 @@ test('main protection ruleset file is valid and pins the reliability gate', () =
     integration_id: 15368
   }]);
 });
+
+
+test('repository-root HUMOR_BARRIER declaration follows the shared contract', () => {
+  const context = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'project-context.json'),
+    'utf8'
+  ));
+  const barrier = context.humor_barrier;
+  const schema = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'humor-barrier', 'humor-barrier.schema.json'),
+    'utf8'
+  ));
+  assert.equal(barrier.id, 'HUMOR_BARRIER');
+  assert.equal(barrier.version, '1.0.0');
+  assert.equal(barrier.scope, 'global_inherited');
+  assert.equal(barrier.barrier_role, 'interpretive_preservation_layer_not_a_content_filter');
+  assert.equal(barrier.humor_presence, 'assess_per_segment');
+  assert.equal(barrier.ambiguity_rule, 'preserve_and_flag; ask_before_removal_or_rewrite');
+  assert.deepEqual(barrier.applies_to, schema.properties.applies_to.items.enum);
+  assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.required, [
+    'id', 'version', 'scope', 'applies_to', 'barrier_role',
+    'humor_presence', 'preservation_rules', 'ambiguity_rule',
+    'does_not_override', 'annotations'
+  ]);
+  for (const value of Object.values(barrier.preservation_rules)) {
+    assert.equal(value, true, 'all preservation rules must remain enabled');
+  }
+  assert.deepEqual(barrier.does_not_override, [
+    'safety_and_policy_constraints',
+    'factuality_and_evidence',
+    'explicit_user_correction'
+  ]);
+  assert.deepEqual(barrier.annotations, []);
+});
