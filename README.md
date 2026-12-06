@@ -26,7 +26,7 @@ node --test tests/aigame.test.js
 
 The same test command runs in GitHub Actions for pushes to the reliability branch and for pull requests targeting `main`.
 
-The checked-in tests cover the game script and control interactions, animation scheduling and reset cancellation, the wall-clock safety stop, deterministic collision handling, and the tap-counter increment/reset behavior and JSON state fixture.
+The checked-in tests cover the game script and control interactions, animation scheduling and reset cancellation, the wall-clock safety stop, deterministic collision handling, and the tap-counter increment/reset behavior and JSON state fixture. They also validate the HUMOR_BARRIER declaration against a bounded validator for every schema keyword used by the contract, including a negative invalid-cue test.
 
 **Test boundary:** these are automated tests using a mocked browser environment. They do not replace manual real-browser interaction, visual regression, assistive-technology testing, or performance testing on mobile and background tabs.
 
