@@ -56,6 +56,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change. Every pull requ
 
 This repository currently carries the MIT License. Read [LICENSE](LICENSE) for the applicable terms. Contributions must be original or submitted with permission to distribute them under the repository's licensing terms.
 
+## HUMOR BARRIER
+
+This repository carries its own root-level inherited [HUMOR_BARRIER contract](HUMOR_BARRIER.md), declared in [project-context.json](project-context.json) and defined by the [shared JSON Schema](humor-barrier/humor-barrier.schema.json). It applies across source, interface text, gameplay events, examples, tests, and documentation without presuming that every segment is humorous. The declaration is local to this repository; the companion stage-blocking repository carries its own instance.
+
 ## Cross-check breadcrumb
 
 [NICKEL.md](NICKEL.md)
