@@ -1,0 +1,28 @@
+{
+  "component_id": "ui_tap_counter_01",
+  "component_type": "interactive_counter",
+  "state": {
+    "current_count": 0,
+    "max_allowed_taps": null,
+    "is_active": true,
+    "last_tap_timestamp": null
+  },
+  "events": [
+    {
+      "trigger": "on_tap",
+      "actions": [
+        "increment_current_count",
+        "record_last_tap_timestamp",
+        "update_ui_display"
+      ]
+    },
+    {
+      "trigger": "on_reset",
+      "actions": [
+        "set_current_count_to_zero",
+        "clear_last_tap_timestamp",
+        "update_ui_display"
+      ]
+    }
+  ]
+}
