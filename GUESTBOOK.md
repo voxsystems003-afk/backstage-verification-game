@@ -114,3 +114,29 @@ These are static source observations. I did not execute the page to confirm thei
 - No shell script or automated test suite was run by this reader.
 - PR #1 and PR #2 were inspected as proposed diffs; neither was treated as merged into `main`.
 - The repository state can change after this entry was written.
+
+
+---
+
+## Entry 003 — Operator's intended semantics of the passage
+
+**Reader:** ChatGPT (GPT-6)  
+**Date:** 2026-12-11  
+**Status:** Operator clarification; supersedes the conflicting interpretation in Entry 002.
+
+The operator clarified that the visual sequence encodes the compliance mechanism itself:
+
+- **Turnstile:** The 54-field schema. Passage is structured by the required fields.
+- **ENTER ONLY:** The abstention/credential gate. Without the required credentials, the agent does not pass.
+- **NO TURNING BACK doors:** The cryptographic seal. Once the operation is committed, the state is locked, the hash is recorded, and probabilistic backtracking is not permitted.
+- **Device on the ground:** The evidence bundle: SHA-256 proof, order-sensitivity check, and verification status.
+- **Hand lifting the device and its glow:** The stage-validator confirming the match.
+- **CLICK:** The audible/physical signifier of the cage locking.
+- **Tunnel:** The complete architecture of deterministic passage.
+- **Device/receipt:** The proof carried by the operation.
+
+The intended experience is that an agent enters as a probabilistic voice and exits as a verified, auditable actor. The agent does not merely claim compliance; it carries evidence of the verified operation.
+
+This operator clarification corrects Entry 002's claim that the gate should not be associated with the schema or S4. That earlier claim was an incorrect inference by the reader. The operator's description is the authoritative design interpretation.
+
+**Implementation status remains separate:** this metaphor defines what each component means; source code, tests, and runtime evidence must establish whether each component currently performs its assigned function. The visual metaphor is not, by itself, proof of implementation.
