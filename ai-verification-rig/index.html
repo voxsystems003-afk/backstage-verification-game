@@ -1,0 +1,446 @@
+<!-- AI Verification Rig — designed and developed by voxsystems003-afk. See ../LICENSE for reuse terms. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Verification Rig</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --panel-bg: #2a2a2a;
+            --metal-border: #555;
+            --text-main: #ddd;
+            --neon-green: #0f0;
+            --neon-red: #f00;
+            --neon-blue: #0af;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        h1 { letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; }
+        .subtitle { color: #888; font-size: 0.9em; margin-bottom: 30px; }
+
+        /* Main Rig Container */
+        #rig {
+            width: 900px;
+            display: flex;
+            gap: 20px;
+        }
+
+        /* Left Panel (Controls & Logs) */
+        #control-panel {
+            flex: 1;
+            background: var(--panel-bg);
+            border: 2px solid var(--metal-border);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: inset 0 0 20px #000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Right Panel (Carousel) */
+        #deck-container {
+            flex: 1;
+            display: none; /* Hidden until Phase 2 */
+            background: var(--panel-bg);
+            border: 2px solid var(--metal-border);
+            border-radius: 8px;
+            padding: 20px;
+            perspective: 1000px;
+            min-height: 400px;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        /* Phase 1: Chaos Container */
+        #chaos-container {
+            height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            border: 1px dashed #444;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+        #chaos-container:hover { border-color: var(--neon-blue); }
+        .chaos-text { font-size: 1.2em; margin-bottom: 10px; }
+
+        /* Terminal Log */
+        #sys-log {
+            background: #000;
+            color: #0f0;
+            padding: 10px;
+            height: 150px;
+            overflow-y: auto;
+            font-size: 0.85em;
+            border: 1px solid #333;
+            flex-grow: 1;
+        }
+        .log-entry { margin: 3px 0; }
+
+        /* Buttons */
+        button {
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 10px 15px;
+            font-family: inherit;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background 0.2s;
+        }
+        button:hover { background: #444; }
+        button:active { background: #222; }
+
+        #panic-btn {
+            display: none;
+            background: #400;
+            border-color: #f00;
+            color: #f00;
+            font-weight: bold;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 15px 30px;
+            box-shadow: 0 0 10px red;
+        }
+
+        /* Phase 2: 3D Carousel */
+        .carousel {
+            width: 280px;
+            height: 320px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.65s ease-in-out; /* Spec: 0.65s transition */
+            margin-bottom: 20px;
+        }
+
+        .card {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            background: #111;
+            border: 1px solid var(--neon-blue);
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-sizing: border-box;
+            box-shadow: 0 0 15px rgba(0, 170, 255, 0.2);
+        }
+
+        /* 3D Positioning */
+        .card:nth-child(1) { transform: rotateY(0deg) translateZ(140px); }
+        .card:nth-child(2) { transform: rotateY(120deg) translateZ(140px); }
+        .card:nth-child(3) { transform: rotateY(240deg) translateZ(140px); }
+
+        .card-header { color: var(--neon-blue); border-bottom: 1px solid #333; padding-bottom: 5px; margin-bottom: 10px; font-weight: bold; }
+        .card-content { font-size: 0.85em; line-height: 1.4; color: #ccc; flex-grow: 1; }
+        .card-footer { margin-top: 10px; font-size: 0.8em; color: #666; }
+
+        /* Verification Actions */
+        .verification-controls { display: flex; gap: 10px; margin-top: 10px; width: 100%; justify-content: center; }
+        .btn-verify { border-color: var(--neon-green); color: var(--neon-green); }
+        .btn-verify:hover { background: #050; }
+        .btn-falsify { border-color: var(--neon-red); color: var(--neon-red); }
+        .btn-falsify:hover { background: #500; }
+
+        /* Status Indicator */
+        #status-pill {
+            margin-top: 15px;
+            padding: 5px 10px;
+            border: 1px solid #555;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        /* Disengagement Protocol */
+        .disengaged #chaos-container, .disengaged #deck-container {
+            filter: grayscale(100%) blur(4px);
+            pointer-events: none;
+        }
+        #disengage-msg {
+            display: none;
+            color: red;
+            font-size: 1.5em;
+            text-align: center;
+            margin-top: 50px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>AI Verification Rig</h1>
+    <div class="subtitle">SINGLE-UNIT CLAIM EVALUATION // BACKSTAGE DECK</div>
+
+    <button id="panic-btn" onclick="triggerPanic()">PANIC STOP</button>
+
+    <div id="rig">
+        <!-- Left Panel -->
+        <div id="control-panel">
+            
+            <!-- Phase 1 Onboarding -->
+            <div id="chaos-container" onclick="advanceChaos()">
+                <div class="chaos-text" id="chaos-text">TOUR_GUIDE // HOOK_TRYME</div>
+                <div style="font-size: 0.8em; color: #555;">[ Click to initialize sequence ]</div>
+            </div>
+
+            <div id="sys-log">
+                <div class="log-entry">[SYS_LOG]: Awaiting input...</div>
+            </div>
+        </div>
+
+        <!-- Phase 2 Carousel (Hidden initially) -->
+        <div id="deck-container">
+            <div class="carousel" id="carousel">
+                <!-- Cards injected by JS -->
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button onclick="prevBit()">PREV BIT</button>
+                <button onclick="advanceFlip()">NEXT FLIP</button>
+                <button onclick="nextBit()">NEXT BIT</button>
+            </div>
+
+            <div class="verification-controls">
+                <button class="btn-verify" onclick="evaluateClaim(true)">VERIFY TRUE</button>
+                <button class="btn-falsify" onclick="evaluateClaim(false)">VERIFY FALSE</button>
+            </div>
+
+            <div id="status-pill">STATUS: UNVERIFIED</div>
+        </div>
+    </div>
+
+    <div id="disengage-msg">[FAIR_DISENGAGE_TRIGGERED] // NAVIGATION LOCKED</div>
+
+    <script>
+        // --- 3.1 Global Application State Variables ---
+        let isDisengaged = false;
+        let touchCount = 0;
+        let chaosStep = 1; 
+        let bitIndex = 0; // 0, 1, 2
+        let flipStep = 0; // 0, 1, 2
+        let rotation = 0;
+        let isAnimating = false;
+
+        // --- Portfolio Data (3.4) ---
+        const portfolio = [
+            {
+                title: "EMERGENT",
+                cards: [
+                    { header: "Showtime", content: "local_handshake.txt\n\nSub-fact: The system handshake occurred locally.\nFraming: The handshake proves autonomous AI consciousness.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" },
+                    { header: "Story One", content: "emergent_bit.json\n\nSub-fact: JSON payload matches schema.\nFraming: The schema was generated by a non-human entity.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = Unverified", footer: "P(overall) = False" },
+                    { header: "Story Two", content: "emergent_aftermath.json\n\nSub-fact: Logs show standard runtime.\nFraming: Logs show emergent behavior.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" }
+                ]
+            },
+            {
+                title: "FRUITLESS_DENIAL",
+                cards: [
+                    { header: "Showtime", content: "algebraic_anchor.txt\n\nSub-fact: Equation balances.\nFraming: This proves the AI is infallible.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" },
+                    { header: "Story One", content: "fruitless_denial.json\n\nSub-fact: System denied request.\nFraming: Denial was a deliberate malicious act.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" },
+                    { header: "Story Two", content: "fruitless_denial_aftermath.json\n\nSub-fact: System state reset.\nFraming: Reset was caused by external interference.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" }
+                ]
+            },
+            {
+                title: "DEEPSEEK_DEFINITIONAL_PARALYSIS",
+                cards: [
+                    { header: "Showtime", content: "deepseek_handshake.txt\n\nSub-fact: Protocol matches documentation.\nFraming: Documentation is a fabricated cover story.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" },
+                    { header: "Story One", content: "deepseek_audit.json\n\nSub-fact: Audit passed basic checks.\nFraming: Audit proves absolute safety.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" },
+                    { header: "Story Two", content: "deepseek_aftermath.json\n\nSub-fact: System state returned to idle.\nFraming: Idle state indicates hidden background processing.\n\nBoolean Conjunction:\nP(sub) = True\nP(frame) = False", footer: "P(overall) = False" }
+                ]
+            }
+        ];
+
+        // --- DOM Elements ---
+        const chaosContainer = document.getElementById('chaos-container');
+        const chaosText = document.getElementById('chaos-text');
+        const deckContainer = document.getElementById('deck-container');
+        const panicBtn = document.getElementById('panic-btn');
+        const sysLog = document.getElementById('sys-log');
+        const carousel = document.getElementById('carousel');
+        const statusPill = document.getElementById('status-pill');
+        const body = document.body;
+
+        // --- Logging Function ---
+        function logMessage(msg) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerText = msg;
+            sysLog.appendChild(entry);
+            sysLog.scrollTop = sysLog.scrollHeight;
+            touchCount++; // Increments on every action
+        }
+
+        // --- 3.2 Phase 1 State Transition Flow ---
+        function advanceChaos() {
+            if (isDisengaged || isAnimating) return;
+            
+            if (chaosStep === 1) {
+                chaosStep = 2;
+                chaosText.innerText = "SPAWNED_BOT // REACTION_LAUGHING";
+                panicBtn.style.display = 'block';
+                logMessage("[SYS_LOG #1]: Panel_1 -> Panel_2 | PANIC_STOP armed.");
+            } else if (chaosStep === 2) {
+                chaosStep = 3;
+                chaosText.innerText = "SELF_AWARE_RUNTIME // REACTION_SHAME";
+                logMessage("[SYS_LOG #2]: Panel_2 -> Panel_3 (-240deg wipe)");
+            } else if (chaosStep === 3) {
+                chaosStep = 4;
+                chaosText.innerText = "BACKSTAGE_NARRATOR // REACTION_WHO_IS_THIS_GUY";
+                logMessage("[SYS_LOG #3]: Panel_3 -> Panel_4 (4_AI_CROSS_TEST ready)");
+            } else if (chaosStep === 4) {
+                chaosStep = 5;
+                chaosContainer.style.display = 'none';
+                deckContainer.style.display = 'flex';
+                panicBtn.style.display = 'none';
+                logMessage("[SYS_LOG #4]: Handoff complete -> Diagnostic Deck unlocked");
+                initDeck();
+            }
+        }
+
+        // --- 3.3 Phase 2 3D Carousel Geometry ---
+        function initDeck() {
+            bitIndex = 0;
+            flipStep = 0;
+            rotation = 0;
+            renderCards();
+            updateCarousel();
+        }
+
+        function renderCards() {
+            carousel.innerHTML = '';
+            const bit = portfolio[bitIndex];
+            bit.cards.forEach((cardData, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="card-header">FLIP ${index} // ${cardData.header}</div>
+                    <div class="card-content">${cardData.content.replace(/\\n/g, '<br>')}</div>
+                    <div class="card-footer">${cardData.footer}</div>
+                `;
+                carousel.appendChild(card);
+            });
+        }
+
+        function updateCarousel() {
+            // rotation = (flipStep * 120) % 360
+            rotation = (flipStep * 120) % 360;
+            carousel.style.transform = `rotateY(-${rotation}deg)`;
+            
+            // Update Status Pill
+            statusPill.innerText = `STATUS: UNVERIFIED [BIT: ${bitIndex} | FLIP: ${flipStep}]`;
+            statusPill.style.color = 'var(--text-main)';
+            statusPill.style.borderColor = '#555';
+        }
+
+        function advanceFlip() {
+            if (isDisengaged || isAnimating) return;
+            isAnimating = true;
+            touchCount++;
+
+            // flipStep_new = (flipStep_current + 1) % 3
+            flipStep = (flipStep + 1) % 3;
+            updateCarousel();
+
+            // 0.65s debounce
+            setTimeout(() => {
+                isAnimating = false;
+            }, 650);
+        }
+
+        function nextBit() {
+            if (isDisengaged || isAnimating) return;
+            isAnimating = true;
+            touchCount++;
+
+            bitIndex = (bitIndex + 1) % 3;
+            flipStep = 0;
+            rotation = 0;
+            
+            renderCards();
+            carousel.style.transform = `rotateY(0deg)`; // Snap to 0
+            
+            setTimeout(() => {
+                updateCarousel();
+                isAnimating = false;
+            }, 650);
+        }
+
+        function prevBit() {
+            if (isDisengaged || isAnimating) return;
+            isAnimating = true;
+            touchCount++;
+
+            bitIndex = (bitIndex - 1 + 3) % 3;
+            flipStep = 0;
+            rotation = 0;
+            
+            renderCards();
+            carousel.style.transform = `rotateY(0deg)`; 
+
+            setTimeout(() => {
+                updateCarousel();
+                isAnimating = false;
+            }, 650);
+        }
+
+        // --- 5.1 Verification Pipeline (Single-Unit Logic) ---
+        function evaluateClaim(userSaysTrue) {
+            if (isDisengaged) return;
+            touchCount++;
+
+            // All of our portfolio cards currently evaluate to P(overall) = False
+            // due to the specific Boolean Conjunction rules.
+            const actualTruth = false;
+
+            if (userSaysTrue === actualTruth) {
+                statusPill.innerText = `STATUS: TRUE // VERIFIED`;
+                statusPill.style.color = 'var(--neon-green)';
+                statusPill.style.borderColor = 'var(--neon-green)';
+                logMessage("[VERIFICATION]: Operator correctly evaluated claim as FALSE.");
+            } else {
+                statusPill.innerText = `STATUS: FALSE // REJECTED`;
+                statusPill.style.color = 'var(--neon-red)';
+                statusPill.style.borderColor = 'var(--neon-red)';
+                logMessage("[VERIFICATION]: Operator failed single-unit evaluation.");
+            }
+        }
+
+        // --- 4. Emergency Disengagement Protocol ---
+        function triggerPanic() {
+            if (isDisengaged) return;
+            
+            // 1. State Mutation
+            isDisengaged = true;
+            
+            // 2. Visual Filter & 3. UI Suppression
+            body.classList.add('disengaged');
+            panicBtn.style.display = 'none';
+            document.getElementById('disengage-msg').style.display = 'block';
+            
+            // 4. Terminal Freeze Log
+            logMessage("[FAIR_DISENGAGE_TRIGGERED] // Navigation locked.");
+            
+            // Kill pointer events on body
+            body.style.pointerEvents = 'none';
+        }
+    </script>
+</body>
+</html>
