@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tap Counter Example</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; text-align: center; }
+    #tap-count { font-size: 4rem; font-variant-numeric: tabular-nums; margin: 1rem; }
+    button { font: inherit; font-size: 1.1rem; padding: .8rem 1.2rem; margin: .35rem; cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .6; }
+    #last-tap { display: block; margin-top: 1rem; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tap Counter</h1>
+    <output id="tap-count" aria-live="polite" aria-atomic="true">0</output>
+    <div>
+      <button id="tap-button" type="button">Tap Me</button>
+      <button id="reset-button" type="button">Reset</button>
+    </div>
+    <output id="last-tap" aria-live="polite">No taps recorded yet.</output>
+  </main>
+  <script>
+    'use strict';
+
+    (() => {
+      const state = {
+        current_count: 0,
+        max_allowed_taps: null,
+        is_active: true,
+        last_tap_timestamp: null
+      };
+
+      const countDisplay = document.getElementById('tap-count');
+      const lastTapDisplay = document.getElementById('last-tap');
+      const tapButton = document.getElementById('tap-button');
+      const resetButton = document.getElementById('reset-button');
+
+      function render() {
+        countDisplay.textContent = String(state.current_count);
+        tapButton.disabled = !state.is_active ||
+          (state.max_allowed_taps !== null &&
+           state.current_count >= state.max_allowed_taps);
+
+        lastTapDisplay.textContent = state.last_tap_timestamp
+          ? 'Last tap: ' + state.last_tap_timestamp
+          : 'No taps recorded yet.';
+      }
+
+      function handleTap() {
+        if (!state.is_active) return;
+        if (state.max_allowed_taps !== null &&
+            state.current_count >= state.max_allowed_taps) return;
+
+        state.current_count += 1;
+        state.last_tap_timestamp = new Date().toISOString();
+        render();
+      }
+
+      function handleReset() {
+        state.current_count = 0;
+        state.last_tap_timestamp = null;
+        render();
+      }
+
+      tapButton.addEventListener('click', handleTap);
+      resetButton.addEventListener('click', handleReset);
+      render();
+    })();
+  </script>
+</body>
+</html>
